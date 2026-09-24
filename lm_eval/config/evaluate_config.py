@@ -73,6 +73,12 @@ class EvaluatorConfig:
     num_fewshot: int | None = field(
         default=None, metadata={"help": "Number of examples in few-shot context"}
     )
+    enable_fewshot: bool = field(
+        default=True,
+        metadata={
+            "help": "Enable few-shot prompting. When False, evaluation runs zero-shot and num_fewshot is ignored."
+        },
+    )
     batch_size: int = field(default=1, metadata={"help": "Batch size for evaluation"})
     max_batch_size: int | None = field(
         default=None, metadata={"help": "Maximum batch size for auto batching"}
@@ -282,6 +288,33 @@ class EvaluatorConfig:
                 "--limit SHOULD ONLY BE USED FOR TESTING. "
                 "REAL METRICS SHOULD NOT BE COMPUTED USING LIMIT."
             )
+
+        # Few-shot controls. `enable_fewshot` gates `num_fewshot`: when it is off
+        # the count is ignored and every task runs zero-shot, which is why
+        # num_fewshot is forced to 0 here rather than left as None (None means
+        # "keep each task YAML's own default", e.g. gsm8k_cot_singleshot's 8).
+        if not isinstance(self.enable_fewshot, bool):
+            raise ValueError(
+                f"enable_fewshot must be a boolean, got {self.enable_fewshot!r}."
+            )
+        if self.num_fewshot is not None:
+            if isinstance(self.num_fewshot, bool) or not isinstance(
+                self.num_fewshot, int
+            ):
+                raise ValueError(
+                    f"num_fewshot must be an integer, got {self.num_fewshot!r}."
+                )
+            if self.num_fewshot < 0:
+                raise ValueError(
+                    f"num_fewshot must be >= 0, got {self.num_fewshot}."
+                )
+        if not self.enable_fewshot:
+            if self.num_fewshot:
+                eval_logger.warning(
+                    f"Few-shot prompting is disabled, but num_fewshot={self.num_fewshot} "
+                    "was provided. The value is ignored and evaluation will run zero-shot."
+                )
+            self.num_fewshot = 0
 
         # predict_only implies log_samples
         if self.predict_only:

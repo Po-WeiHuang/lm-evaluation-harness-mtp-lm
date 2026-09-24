@@ -47,6 +47,11 @@ fewshot_config:
       dollars. So she has 23 - 15 dollars left. 23 - 15 is 8. The answer is 8.
 filter_list:
 - filter:
+  - function: answer_span
+    regex_pattern: (-?[$0-9.,]{2,})|(-?[0-9]+)
+  - function: take_first
+  name: answer-span
+- filter:
   - function: regex
     regex_pattern: The answer is (\-?[0-9\.\,]+).
   - function: take_first
@@ -78,6 +83,10 @@ metric_list:
   - \$
   - '(?s).*#### '
   - \.$
+  # a trailing all-zero decimal is the same number: "$12.00" == "12". Must stay
+  # anchored -- an unanchored \.0* would delete the point in "3.95" too. Applied
+  # after \.$ so "$12.00." reduces in two steps: -> "12.00" -> "12".
+  - \.0*$
 num_fewshot: 8
 output_type: generate_until
 repeats: 1
