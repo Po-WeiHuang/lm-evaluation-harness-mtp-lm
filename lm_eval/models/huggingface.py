@@ -1495,6 +1495,15 @@ class HFLM(TemplateLM):
                     cont_toks = cont_toks[context_enc.shape[1] :]
                     all_gend_toks.append(cont_toks)
 
+                # Cut at the first EOS id: decoding skips special tokens, so the "<|eot_id|>" stop
+                # string can never match, and anything a multi-token step drafted past EOS would survive.
+                eos_ids = kwargs.get("eos_id", self.eot_token_id)
+                eos_ids = set(eos_ids) if isinstance(eos_ids, (list, tuple)) else {eos_ids}
+                eos_ids.add(self.eot_token_id)
+                first_eos = next((i for i, t in enumerate(cont_toks) if t in eos_ids), None)
+                if first_eos is not None:
+                    cont_toks = cont_toks[:first_eos]
+
                 # Handle integer think_end_token: find last occurrence and strip tokens after it
                 if isinstance(self.think_end_token, int):
                     think_token_indices = [
